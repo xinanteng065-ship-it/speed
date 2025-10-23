@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>縄跳びカウンター</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #ffffff;
+      --border: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      color-scheme: light;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif;
+    }
+    body {
+      background: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--text-primary);
+    }
+    .app {
+      width: 100%;
+      max-width: 1100px;
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+    }
+    h1 {
+      margin: 0 0 24px;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 24px;
+    }
+    
+    /* カメラエリア */
+    .camera-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .camera-wrap {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    canvas.overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .counter-display {
+      position: absolute;
+      left: 20px;
+      top: 20px;
+      background: rgba(255,255,255,0.95);
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .count-number {
+      font-size: 56px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      margin: 0;
+      transition: transform 0.1s ease;
+    }
+    .count-label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+    .timer-display {
+      position: absolute;
+      right: 20px;
+      bottom: 20px;
+      background: rgba(0,0,0,0.75);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 20px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    
+    /* コントロールエリア */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      padding: 20px;
+      border-radius: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0 0 12px;
+    }
+    
+    /* 音源選択ボタン */
+    .audio-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .audio-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .audio-btn:hover {
+      border-color: var(--accent);
+      background: #f0fdf4;
+    }
+    .audio-btn.selected {
+      border-color: var(--accent);
+      background: #f0fdf4;
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+    }
+    .audio-btn-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .audio-icon {
+      font-size: 24px;
+    }
+    .audio-info {
+      text-align: left;
+    }
+    .audio-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+    .audio-duration {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .check-icon {
+      font-size: 20px;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .audio-btn.selected .check-icon {
+      opacity: 1;
+    }
+    
+    /* ボタン */
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      background: var(--accent);
+      border: none;
+      padding: 14px 20px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+    button.secondary:hover:not(:disabled) {
+      background: var(--bg-primary);
+    }
+    button.danger {
+      background: var(--danger);
+    }
+    button.danger:hover:not(:disabled) {
+      background: #dc2626;
+    }
+    
+    /* その他 */
+    .note {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+    .checkbox-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .checkbox-wrapper input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .checkbox-wrapper label {
+      font-size: 14px;
+      cursor: pointer;
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      margin-top: 12px;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: var(--bg-primary);
+      border-radius: 6px;
+    }
+    .download-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    a.download-btn {
+      display: inline-block;
+      padding: 12px 20px;
+      background: var(--accent);
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    a.download-btn:hover {
+      background: var(--accent-hover);
+    }
+    
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>🏃‍♂️ 縄跳びカウンター</h1>
+    
+    <div class="layout">
+      <!-- カメラセクション -->
+      <div class="camera-section">
+        <div class="camera-wrap card">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay" class="overlay"></canvas>
+          
+          <div class="counter-display">
+            <div id="countBig" class="count-number">0</div>
+            <div class="count-label">右足着地回数</div>
+          </div>
+          
+          <div class="timer-display">
+            <div id="timer">00:00</div>
+          </div>
+        </div>
+        
+        <div class="note">
+          💡 <strong>使い方:</strong> 背面カメラで全身が映るように設置してください。HTTPS環境が必要です（localhostでもOK）
+        </div>
+      </div>
+      
+      <!-- コントロールセクション -->
+      <div class="controls">
+        <!-- 音源選択 -->
+        <div class="card">
+          <div class="card-title">1️⃣ 音源を選択</div>
+          <div class="audio-options">
+            <div class="audio-btn" data-audio="30sec">
+              <div class="audio-btn-content">
+                <div class="audio-icon">⚡</div>
+                <div class="audio-info">
+                  <div class="audio-title">30秒スピード</div>
+                  <div class="audio-duration">短時間集中トレーニング</div>
+                </div>
+              </div>
+              <div class="check-icon">✓</div>
+            </div>
+            
+            <div class="audio-btn" data-audio="3min">
+              <div class="audio-btn-content">
+                <div class="audio-icon">🔥</div>
+                <div class="audio-info">
+                  <div class="audio-title">3分スピード</div>
+                  <div class="audio-duration">持久力向上トレーニング</div>
+                </div>
+              </div>
+              <div class="check-icon">✓</div>
+            </div>
+          </div>
+          <div class="note">音源の長さに合わせて自動的に録画が停止します</div>
+        </div>
+        
+        <!-- 録画設定 -->
+        <div class="card">
+          <div class="card-title">2️⃣ 録画設定</div>
+          <div class="checkbox-wrapper">
+            <input type="checkbox" id="convertMp4" />
+            <label for="convertMp4">MP4形式に変換する（変換に時間がかかります）</label>
+          </div>
+          <div class="note">デフォルトはWebM形式です。MP4変換は大きなライブラリをダウンロードします</div>
+        </div>
+        
+        <!-- 録画コントロール -->
+        <div class="card">
+          <div class="card-title">3️⃣ 録画開始</div>
+          <div class="btn-group">
+            <button id="startBtn">🎥 撮影開始</button>
+            <button id="stopBtn" class="danger" disabled>⏹ 停止</button>
+          </div>
+          <progress id="progress" value="0" max="100" style="display:none"></progress>
+          <div id="log" class="status" style="display:none"></div>
+        </div>
+        
+        <!-- ダウンロード -->
+        <div class="card" id="downloadCard" style="display:none">
+          <div class="card-title">✅ 録画完了</div>
+          <div class="download-section">
+            <a id="downloadLink" class="download-btn" style="display:none">📥 ダウンロード</a>
+            <button id="playBack" class="secondary" style="display:none">▶️ プレビュー再生</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ライブラリ -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.15.0/dist/tf-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.15.0/dist/tf-backend-webgl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@0.0.7/dist/pose-detection.min.js"></script>
+  <script>
+  (async()=>{
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+    const ctx = overlay.getContext('2d');
+    const countBig = document.getElementById('countBig');
+    const timerEl = document.getElementById('timer');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const progress = document.getElementById('progress');
+    const log = document.getElementById('log');
+    const downloadLink = document.getElementById('downloadLink');
+    const playBack = document.getElementById('playBack');
+    const convertMp4 = document.getElementById('convertMp4');
+    const downloadCard = document.getElementById('downloadCard');
+    const audioButtons = document.querySelectorAll('.audio-btn');
+
+    let detector = null;
+    let cameraStream = null;
+    let mediaRecorder = null;
+    let recordedBlobs = [];
+    let selectedAudio = '30sec'; // デフォルトは30秒
+    let audioEl = null;
+    let combinedStream = null;
+    let rightAnklePrevY = null;
+    let falling = false;
+    let count = 0;
+    let lastCountTime = 0;
+    const minIntervalMs = 80;
+    let running = false;
+    let rafId = null;
+    let startTime = 0;
+    let durationLimit = 0;
+
+    // ★ ここに音源ファイルのURLを設定してください ★
+    const AUDIO_SOURCES = {
+      '30sec': '[1.0.0] SRSS.mp3',  // 30秒の音源URLに置き換えてください
+      '3min': '[1.0.0] SRSE.mp3'     // 3分の音源URLに置き換えてください
+    };
+
+    // 音源選択
+    audioButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        audioButtons.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedAudio = btn.dataset.audio;
+        logMsg(`✅ ${selectedAudio === '30sec' ? '30秒' : '3分'}の音源を選択しました`);
+      });
+    });
+    
+    // 初期選択
+    audioButtons[0].classList.add('selected');
+
+    function logMsg(s){ 
+      log.style.display = 'block';
+      log.innerText = s; 
+    }
+
+    function loadAudio(audioType) {
+      if(audioEl) {
+        audioEl.pause();
+        audioEl.src = '';
+      }
+      
+      audioEl = document.createElement('audio');
+      audioEl.controls = false;
+      audioEl.preload = 'auto';
+      audioEl.style.display = 'none';
+      audioEl.src = AUDIO_SOURCES[audioType];
+      document.body.appendChild(audioEl);
+      
+      return new Promise((resolve, reject) => {
+        audioEl.onloadedmetadata = () => {
+          durationLimit = Math.ceil(audioEl.duration);
+          logMsg(`✅ 音源準備完了 (${durationLimit}秒)`);
+          resolve();
+        };
+        audioEl.onerror = (e) => {
+          reject(new Error('音源ファイルの読み込みに失敗しました'));
+        };
+      });
+    }
+
+    async function setupCamera(){
+      try{
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}}, 
+          audio:false
+        });
+        video.srcObject = cameraStream;
+        await video.play();
+        overlay.width = video.videoWidth;
+        overlay.height = video.videoHeight;
+      }catch(e){
+        alert('カメラにアクセスできません。HTTPS または localhostでアクセスしてください。\n'+e);
+        throw e;
+      }
+    }
+
+    async function loadDetector(){
+      logMsg('🔄 AIモデル読み込み中...');
+      await tf.setBackend('webgl');
+      detector = await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, {modelType:'Lightning'});
+      logMsg('✅ AIモデル準備完了');
+    }
+
+    function drawKeypoints(keypoints){
+      ctx.clearRect(0,0,overlay.width,overlay.height);
+      ctx.save();
+      ctx.scale(-1,1); 
+      ctx.translate(-overlay.width,0);
+      ctx.lineWidth = 2; 
+      ctx.strokeStyle='rgba(16,185,129,0.9)'; 
+      ctx.fillStyle='rgba(16,185,129,0.9)';
+      for(const kp of keypoints){
+        if(kp.score>0.4){
+          ctx.beginPath(); 
+          ctx.arc(kp.x, kp.y, 5, 0, Math.PI*2); 
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    async function detectLoop(){
+      if(!running) return;
+      if(!detector) return;
+      try{
+        const poses = await detector.estimatePoses(video, {maxPoses:1,flipHorizontal:true});
+        if(poses && poses.length>0){
+          const keypoints = poses[0].keypoints.map(kp=>({name:kp.name,x:kp.x,y:kp.y,score:kp.score}));
+          drawKeypoints(keypoints);
+          const ra = keypoints.find(k=>k.name==='right_ankle');
+          if(ra && ra.score>0.4){
+            const y = ra.y;
+            const now = performance.now();
+            if(rightAnklePrevY!==null){
+              const dy = y - rightAnklePrevY;
+              if(!falling && dy > 6){
+                falling = true;
+              }else if(falling && dy < -6){
+                if(now - lastCountTime > minIntervalMs){
+                  count++;
+                  lastCountTime = now;
+                  countBig.innerText = count;
+                  countBig.style.transform='scale(1.1)';
+                  setTimeout(()=>countBig.style.transform='scale(1)',100);
+                }
+                falling = false;
+              }
+            }
+            rightAnklePrevY = y;
+          }
+        }
+      }catch(e){ console.error(e); }
+      
+      const elapsed = (performance.now() - startTime)/1000;
+      const remaining = Math.max(0, durationLimit - elapsed);
+      timerEl.innerText = formatTime(remaining);
+      
+      if(durationLimit > 0 && elapsed >= durationLimit){
+        stopRecording();
+        return;
+      }
+      rafId = requestAnimationFrame(detectLoop);
+    }
+
+    function formatTime(s){
+      const sec = Math.floor(s%60).toString().padStart(2,'0');
+      const min = Math.floor(s/60).toString().padStart(2,'0');
+      return `${min}:${sec}`;
+    }
+
+    startBtn.addEventListener('click', async ()=>{
+      startBtn.disabled = true; 
+      stopBtn.disabled = false; 
+      downloadCard.style.display='none';
+      
+      count = 0; 
+      countBig.innerText = 0; 
+      rightAnklePrevY = null; 
+      falling=false; 
+      lastCountTime=0;
+
+      try {
+        await loadAudio(selectedAudio);
+      } catch(e) {
+        alert('音源ファイルの読み込みに失敗しました。AUDIO_SOURCESに正しいURLを設定してください。\n' + e);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        return;
+      }
+      
+      await setupCamera();
+      if(!detector) await loadDetector();
+
+      const audioStream = audioEl.captureStream ? audioEl.captureStream() : null;
+      if(!audioStream){ 
+        alert('このブラウザはaudio.captureStreamをサポートしていません。'); 
+        startBtn.disabled=false; 
+        stopBtn.disabled=true; 
+        return; 
+      }
+
+      combinedStream = new MediaStream();
+      cameraStream.getVideoTracks().forEach(t=>combinedStream.addTrack(t));
+      audioStream.getAudioTracks().forEach(t=>combinedStream.addTrack(t));
+
+      recordedBlobs = [];
+      const options = {mimeType:'video/webm;codecs=vp9,opus'};
+      try{ 
+        mediaRecorder = new MediaRecorder(combinedStream, options); 
+      }catch(e){ 
+        console.warn('指定mimeTypeでMediaRecorderが使えません。',e); 
+        mediaRecorder = new MediaRecorder(combinedStream); 
+      }
+
+      mediaRecorder.ondataavailable = (e)=>{ 
+        if(e.data && e.data.size>0) recordedBlobs.push(e.data); 
+      }
+      
+      mediaRecorder.onstop = async ()=>{
+        const blob = new Blob(recordedBlobs, {type:'video/webm'});
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url; 
+        downloadLink.download = 'jump_recording.webm'; 
+        downloadLink.style.display='block'; 
+        downloadLink.innerText='📥 WebM形式でダウンロード';
+        playBack.style.display='block';
+        downloadCard.style.display='block';
+        playBack.onclick = ()=>{ window.open(url); };
+
+        if(convertMp4.checked){
+          try{
+            progress.style.display='block'; 
+            progress.value=5; 
+            logMsg('🔄 MP4変換ライブラリ読み込み中...（大きいファイルです）');
+            
+            const ffmpegScript = document.createElement('script');
+            ffmpegScript.src = 'https://unpkg.com/@ffmpeg/ffmpeg@0.11.1/dist/ffmpeg.min.js';
+            document.body.appendChild(ffmpegScript);
+            await new Promise(res=>ffmpegScript.onload=res);
+            
+            progress.value=20; 
+            logMsg('🔄 FFmpeg初期化中...');
+            const {createFFmpeg, fetchFile} = FFmpeg;
+            const ffmpeg = createFFmpeg({log:true});
+            await ffmpeg.load(); 
+            
+            progress.value=40; 
+            logMsg('🔄 MP4に変換中...');
+            const data = await fetchFile(blob);
+            ffmpeg.FS('writeFile','input.webm', data); 
+            
+            progress.value=60;
+            await ffmpeg.run('-i','input.webm','-c:v','copy','-c:a','aac','output.mp4');
+            
+            progress.value=90; 
+            logMsg('✅ 変換完了、ファイル取得中...');
+            const mp4Data = ffmpeg.FS('readFile','output.mp4');
+            const mp4Blob = new Blob([mp4Data.buffer], {type:'video/mp4'});
+            const mp4Url = URL.createObjectURL(mp4Blob);
+            downloadLink.href = mp4Url; 
+            downloadLink.download = 'jump_recording.mp4'; 
+            downloadLink.innerText='📥 MP4形式でダウンロード';
+            
+            progress.value=100; 
+            logMsg('✅ MP4変換完了！');
+          }catch(e){ 
+            console.error(e); 
+            logMsg('❌ MP4変換に失敗: '+e); 
+          }
+          progress.style.display='none'; 
+          progress.value=0;
+        }else{
+          logMsg('✅ 録画完了！WebM形式でダウンロードできます');
+        }
+      };
+
+      mediaRecorder.start(200);
+      audioEl.currentTime = 0; 
+      audioEl.play();
+      running = true; 
+      startTime = performance.now();
+      logMsg('🎥 録画中...');
+      detectLoop();
+    });
+
+    stopBtn.addEventListener('click', ()=>{ stopRecording(); });
+
+    async function stopRecording(){
+      if(!running) return;
+      running = false; 
+      startBtn.disabled=false; 
+      stopBtn.disabled=true;
+      if(rafId) cancelAnimationFrame(rafId);
+      if(mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      if(audioEl){ audioEl.pause(); }
+      if(cameraStream){ 
+        cameraStream.getTracks().forEach(t=>t.stop()); 
+        cameraStream=null; 
+      }
+      logMsg('⏹ 録画停止、処理中...');
+    }
+
+    try{ await tf.setBackend('webgl'); }catch(e){ console.warn(e); }
+  })();
+  </script>
+</body>
+</html>
